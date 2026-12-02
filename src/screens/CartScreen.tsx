@@ -16,9 +16,25 @@ type Props = {
   address: string;
   coords: { lat: number; lng: number } | null;
   onEditAddress: () => void;
+  couponCode?: string;
+  discount?: number;
+  totalAfter?: number;
+  onPromo: () => void;
 };
 
-export default function CartScreen({ back, items, setItems, onPlace, address, coords, onEditAddress }: Props) {
+export default function CartScreen({
+  back,
+  items,
+  setItems,
+  onPlace,
+  address,
+  coords,
+  onEditAddress,
+  couponCode,
+  discount = 0,
+  totalAfter,
+  onPromo,
+}: Props) {
   const total = items.reduce((sum, it) => sum + it.price * it.qty, 0);
   const change = (k: number, d: number) =>
     setItems(items.map((it, j) => (j === k ? { ...it, qty: Math.max(1, it.qty + d) } : it)));
@@ -94,11 +110,36 @@ export default function CartScreen({ back, items, setItems, onPlace, address, co
           <Text numberOfLines={1} style={{ color: address ? C.text : C.grey }}>{address || 'Add delivery address'}</Text>
         </TouchableOpacity>
 
-        <View style={[common.rowBetween, { marginBottom: 16 }]}>
-          <Text style={common.label}>
-            TOTAL: <Text style={{ color: C.text, fontSize: 28, fontWeight: '800' }}>${total}</Text>
+        <TouchableOpacity onPress={onPromo} style={[common.rowBetween, { marginBottom: 16 }]}>
+          <Text style={{ color: C.orange, fontWeight: '700', fontSize: 13 }}>
+            🎟️ {couponCode ? `${couponCode} applied` : 'Add promo code'}
           </Text>
-          <Text style={{ color: C.orange, fontSize: 12 }}>Breakdown ›</Text>
+          {couponCode && discount > 0 ? (
+            <Text style={{ color: '#059C6A', fontWeight: '800', fontSize: 13 }}>−${discount.toFixed(2)}</Text>
+          ) : (
+            <Text style={{ color: C.orange, fontSize: 18 }}>›</Text>
+          )}
+        </TouchableOpacity>
+
+        <View style={[common.rowBetween, { marginBottom: 16 }]}>
+          <View>
+            <Text style={common.label}>TOTAL</Text>
+            {discount > 0 && (
+              <Text style={{ color: C.grey, fontSize: 13, textDecorationLine: 'line-through' }}>
+                ${total.toFixed(2)}
+              </Text>
+            )}
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={{ color: C.text, fontSize: 28, fontWeight: '800' }}>
+              ${(totalAfter ?? total).toFixed(2)}
+            </Text>
+            {discount > 0 && (
+              <Text style={{ color: '#059C6A', fontSize: 12, fontWeight: '700' }}>
+                You save ${discount.toFixed(2)}
+              </Text>
+            )}
+          </View>
         </View>
         <Btn title="PLACE ORDER" onPress={items.length ? onPlace : () => {}} />
       </View>

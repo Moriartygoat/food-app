@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import Round from '../components/Round';
 import FoodImage from '../components/FoodImage';
-import { categories, foods, restaurants } from '../data';
 import type { Food } from '../data';
-import { categoryCover, foodSrc, restaurantCover } from '../foodImages';
+import { useMenu } from '../db/menu';
+import { foodSrc, restaurantCover } from '../foodImages';
 import { C, TOP, common } from '../theme';
 
 type Props = {
@@ -17,6 +17,7 @@ type Props = {
 };
 
 export default function FoodsScreen({ back, go, onFood, onAdd, favs, onFav }: Props) {
+  const { categories, foods, restaurants } = useMenu();
   const [cat, setCat] = useState('All');
   const list = cat === 'All' ? foods : foods.filter((f) => f.cat === cat);
 

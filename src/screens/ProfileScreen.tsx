@@ -12,6 +12,7 @@ const groups = [
   [
     { i: '📦', t: 'My Orders', to: 'orders' },
     { i: '🛒', t: 'Cart', to: 'cart' },
+    { i: '🎟️', t: 'Coupons', to: 'coupons' },
     { i: '💜', t: 'Favourite', to: 'favourites' },
     { i: '🔔', t: 'Notifications', to: 'notifications' },
     { i: '💳', t: 'Payment Method', to: 'payment' },

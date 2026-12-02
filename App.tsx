@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StatusBar } from 'react-native';
+import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 
 import SplashScreen from './src/screens/SplashScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
@@ -12,6 +13,7 @@ import FoodsScreen from './src/screens/FoodsScreen';
 import SearchScreen from './src/screens/SearchScreen';
 import DetailsScreen from './src/screens/DetailsScreen';
 import CartScreen from './src/screens/CartScreen';
+import CouponScreen from './src/screens/CouponScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import PersonalInfoScreen from './src/screens/PersonalInfoScreen';
 import MyOrdersScreen from './src/screens/MyOrdersScreen';
@@ -32,6 +34,10 @@ import type { Food } from './src/data';
 import { foodPhotoKey } from './src/foodImages';
 import { Item, Address } from './src/types';
 import { C, common } from './src/theme';
+import { DATABASE_NAME, migrateDb } from './src/db/database';
+import { MenuProvider } from './src/db/menu';
+import * as store from './src/db/repositories';
+import type { Coupon, OrderView } from './src/db/repositories';
 
 const DARK_SCREENS = ['login', 'signup', 'forgot', 'verify', 'cart'];
 // экраны без общего фона (у foods свой фон внутри, на карте фон мешает)
@@ -56,20 +62,62 @@ const SCREEN_THEME: Record<string, string> = {
 };
 
 export default function App() {
+  return (
+    <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDb}>
+      <MenuProvider>
+        <Root />
+      </MenuProvider>
+    </SQLiteProvider>
+  );
+}
+
+function Root() {
+  const db = useSQLiteContext();
   const [stack, setStack] = useState<string[]>(['splash']);
   const [selected, setSelected] = useState<Food>(foods[0]);
   const [toast, setToast] = useState('');
   const [favs, setFavs] = useState<number[]>([]);
   const [editing, setEditing] = useState<Address | null>(null);
-  const [selectedAddr, setSelectedAddr] = useState<number | null>(1);
-  const [addresses, setAddresses] = useState<Address[]>([
-    { id: 1, label: 'Home', text: 'Абай даңғылы 10, Алматы', street: 'Абай даңғылы 10', post: '050000', apt: '', lat: 43.2389, lng: 76.8897 },
-    { id: 2, label: 'Work', text: 'Достық даңғылы 100, Алматы', street: 'Достық даңғылы 100', post: '050010', apt: '', lat: 43.2381, lng: 76.9566 },
-  ]);
-  const [items, setItems] = useState<Item[]>([
-    { name: 'Pizza Calzone European', price: 32, qty: 2, e: '🍕', photo: 'pizza-1' },
-    { name: 'Pizza Calzone European', price: 32, qty: 1, e: '🍕', photo: 'pizza-2' },
-  ]);
+  const [selectedAddr, setSelectedAddr] = useState<number | null>(null);
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [items, setItems] = useState<Item[]>([]);
+  const [orders, setOrders] = useState<OrderView[]>([]);
+  const [coupon, setCoupon] = useState<Coupon | null>(null);
+  const [ready, setReady] = useState(false);
+
+  // Первичная загрузка пользовательских данных из SQLite.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const [favIds, addrList, cart, orderList] = await Promise.all([
+          store.getFavoriteIds(db),
+          store.getAddresses(db),
+          store.getCartItems(db),
+          store.getOrders(db),
+        ]);
+        if (!alive) return;
+        setFavs(favIds);
+        setAddresses(addrList);
+        setItems(cart);
+        setOrders(orderList);
+        setSelectedAddr(addrList.find((a) => a.selected)?.id ?? addrList[0]?.id ?? null);
+      } catch (e) {
+        console.warn('Failed to load user data from SQLite', e);
+      } finally {
+        if (alive) setReady(true);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [db]);
+
+  // Любое изменение корзины сохраняем в БД.
+  useEffect(() => {
+    if (!ready) return;
+    store.replaceCart(db, items).catch((e) => console.warn('Failed to persist cart', e));
+  }, [items, ready, db]);
 
   const screen = stack[stack.length - 1];
   const go = (n: string) => setStack([...stack, n]);
@@ -79,13 +127,47 @@ export default function App() {
   const openFood = (f: Food) => { setSelected(f); go('details'); };
   const cartCount = items.reduce((sum, it) => sum + it.qty, 0);
 
-  const toggleFav = (id: number) =>
-    setFavs((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const cartTotal = items.reduce((sum, it) => sum + it.price * it.qty, 0);
+  const discount = coupon ? store.calculateDiscount(coupon, cartTotal) : 0;
+  const totalAfter = Math.max(0, Math.round((cartTotal - discount) * 100) / 100);
+  // Демо-заказы из сида не считаются первым заказом пользователя.
+  const isFirstOrder = orders.every((o) => o.isDemo);
+
+  const toggleFav = (id: number) => {
+    const isFav = favs.includes(id);
+    setFavs((p) => (isFav ? p.filter((x) => x !== id) : [...p, id]));
+    (isFav ? store.removeFavorite(db, id) : store.addFavorite(db, id)).catch((e) =>
+      console.warn('Failed to persist favourite', e)
+    );
+  };
 
   const saveAddress = (a: Address) => {
     setAddresses((p) => (p.some((x) => x.id === a.id) ? p.map((x) => (x.id === a.id ? a : x)) : [...p, a]));
     setSelectedAddr(a.id);
     back();
+    (async () => {
+      try {
+        await store.upsertAddress(db, a);
+        await store.setSelectedAddress(db, a.id);
+        setAddresses(await store.getAddresses(db));
+      } catch (e) {
+        console.warn('Failed to persist address', e);
+      }
+    })();
+  };
+
+  const deleteAddress = (id: number) => {
+    setAddresses((p) => p.filter((x) => x.id !== id));
+    (async () => {
+      try {
+        await store.deleteAddress(db, id);
+        const list = await store.getAddresses(db);
+        setAddresses(list);
+        setSelectedAddr((cur) => (cur === id ? list.find((x) => x.selected)?.id ?? list[0]?.id ?? null : cur));
+      } catch (e) {
+        console.warn('Failed to delete address', e);
+      }
+    })();
   };
 
   const addItem = (it: Item) =>
@@ -101,9 +183,28 @@ export default function App() {
     setTimeout(() => setToast(''), 1500);
   };
 
-  const placeOrder = () => {
+  const placeOrder = async () => {
+    if (!items.length) return;
+    const deliveryAddr = addresses.find((x) => x.id === selectedAddr) ?? null;
+    try {
+      await store.createOrder(db, items, deliveryAddr?.text ?? '', discount);
+      if (coupon && discount > 0) await store.redeemCoupon(db, coupon.id);
+      setOrders(await store.getOrders(db));
+      setCoupon(null);
+    } catch (e) {
+      console.warn('Failed to place order', e);
+    }
     setItems([]);
     go('success');
+  };
+
+  const cancelOrder = async (id: number) => {
+    try {
+      await store.cancelOrder(db, id);
+      setOrders(await store.getOrders(db));
+    } catch (e) {
+      console.warn('Failed to cancel order', e);
+    }
   };
 
   const deliveryAddr = addresses.find((x) => x.id === selectedAddr) ?? null;
@@ -144,12 +245,27 @@ export default function App() {
           address={deliveryAddr?.text ?? ''}
           coords={deliveryCoords}
           onEditAddress={() => go('addresses')}
+          couponCode={coupon?.code}
+          discount={discount}
+          totalAfter={totalAfter}
+          onPromo={() => go('coupons')}
+        />
+      );
+      break;
+    case 'coupons':
+      view = (
+        <CouponScreen
+          back={back}
+          total={cartTotal}
+          isFirstOrder={isFirstOrder}
+          appliedCode={coupon?.code}
+          onConfirm={setCoupon}
         />
       );
       break;
     case 'profile': view = <ProfileScreen {...nav} />; break;
     case 'personal': view = <PersonalInfoScreen back={back} />; break;
-    case 'orders': view = <MyOrdersScreen {...nav} />; break;
+    case 'orders': view = <MyOrdersScreen {...nav} orders={orders} onCancel={cancelOrder} />; break;
     case 'success':
       view = <SuccessScreen onTrack={() => setStack(['home', 'orders'])} onHome={() => reset('home')} />;
       break;
@@ -159,10 +275,13 @@ export default function App() {
           back={back}
           addresses={addresses}
           selectedId={selectedAddr}
-          onSelect={setSelectedAddr}
+          onSelect={(id) => {
+            setSelectedAddr(id);
+            store.setSelectedAddress(db, id).catch((e) => console.warn('Failed to select address', e));
+          }}
           onEdit={(a) => { setEditing(a); go('addressForm'); }}
           onAddNew={() => { setEditing(null); go('addressForm'); }}
-          onDelete={(id) => setAddresses((p) => p.filter((x) => x.id !== id))}
+          onDelete={deleteAddress}
         />
       );
       break;

@@ -2,8 +2,8 @@ import React from 'react';
 import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import Header from '../components/Header';
 import FoodImage from '../components/FoodImage';
-import { foods } from '../data';
 import type { Food } from '../data';
+import { useMenu } from '../db/menu';
 import { foodSrc } from '../foodImages';
 import { C, common } from '../theme';
 
@@ -15,6 +15,7 @@ type Props = {
 };
 
 export default function FavouritesScreen({ back, favs, onFood, onToggle }: Props) {
+  const { foods } = useMenu();
   const list = foods.filter((f) => favs.includes(f.id));
 
   return (

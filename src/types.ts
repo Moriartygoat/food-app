@@ -14,4 +14,6 @@ export type Address = {
   apt: string;
   lat?: number;
   lng?: number;
+  /** Адрес выбран для доставки (хранится в БД). */
+  selected?: boolean;
 };

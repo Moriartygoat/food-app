@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Modal, StyleSheet } from 'react-native';
 import Round from '../components/Round';
 import FoodImage from '../components/FoodImage';
-import { categories, foods, restaurants } from '../data';
 import type { Food } from '../data';
+import { useMenu } from '../db/menu';
 import { categoryCover, foodSrc, HERO_PHOTO, photoSrc, restaurantCover } from '../foodImages';
 import { C, TOP, common } from '../theme';
 
@@ -17,6 +17,7 @@ type Props = {
 };
 
 export default function HomeScreen({ go, cartCount, onFood, onAdd, favs, onFav }: Props) {
+  const { categories, foods, restaurants } = useMenu();
   const [cat, setCat] = useState(0);
   const [offer, setOffer] = useState(true);
 
@@ -56,7 +57,7 @@ export default function HomeScreen({ go, cartCount, onFood, onAdd, favs, onFav }
         {/* промо-баннер с реальным фото */}
         <TouchableOpacity
           activeOpacity={0.92}
-          onPress={() => go('foods')}
+          onPress={() => go('coupons')}
           style={{ marginHorizontal: 24, marginTop: 20 }}
         >
           <FoodImage source={photoSrc(HERO_PHOTO)} radius={24} scrim={0.62} style={{ height: 172 }}>

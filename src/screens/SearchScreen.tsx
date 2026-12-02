@@ -2,14 +2,15 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import Round from '../components/Round';
 import FoodImage from '../components/FoodImage';
-import { foods, restaurants } from '../data';
 import type { Food } from '../data';
+import { useMenu } from '../db/menu';
 import { foodSrc, restaurantCover } from '../foodImages';
 import { C, TOP, common } from '../theme';
 
 type Props = { back: () => void; go: (screen: string) => void; onFood: (f: Food) => void };
 
 export default function SearchScreen({ back, go, onFood }: Props) {
+  const { foods, restaurants } = useMenu();
   const [q, setQ] = useState('');
   const found = restaurants.filter((r) => r.n.toLowerCase().includes(q.toLowerCase()));
   const foodFound = q ? foods.filter((f) => f.name.toLowerCase().includes(q.toLowerCase())) : [];
