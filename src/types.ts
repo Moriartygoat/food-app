@@ -1,4 +1,4 @@
-export type Item = { name: string; price: number; qty: number; e: string };
+export type Item = { name: string; price: number; qty: number; e: string; photo?: string };
 
 export type NavProps = {
   go: (screen: string) => void;

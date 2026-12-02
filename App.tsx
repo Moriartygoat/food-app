@@ -29,6 +29,7 @@ import Header from './src/components/Header';
 import FoodBackground from './src/components/FoodBackground';
 import { foods } from './src/data';
 import type { Food } from './src/data';
+import { foodPhotoKey } from './src/foodImages';
 import { Item, Address } from './src/types';
 import { C, common } from './src/theme';
 
@@ -66,8 +67,8 @@ export default function App() {
     { id: 2, label: 'Work', text: 'Достық даңғылы 100, Алматы', street: 'Достық даңғылы 100', post: '050010', apt: '', lat: 43.2381, lng: 76.9566 },
   ]);
   const [items, setItems] = useState<Item[]>([
-    { name: 'Pizza Calzone European', price: 32, qty: 2, e: '🍕' },
-    { name: 'Pizza Calzone European', price: 32, qty: 1, e: '🍕' },
+    { name: 'Pizza Calzone European', price: 32, qty: 2, e: '🍕', photo: 'pizza-1' },
+    { name: 'Pizza Calzone European', price: 32, qty: 1, e: '🍕', photo: 'pizza-2' },
   ]);
 
   const screen = stack[stack.length - 1];
@@ -95,7 +96,7 @@ export default function App() {
     });
 
   const addFood = (f: Food) => {
-    addItem({ name: f.name, price: f.price, qty: 1, e: f.e });
+    addItem({ name: f.name, price: f.price, qty: 1, e: f.e, photo: foodPhotoKey(f.id) });
     setToast(f.name + ' added to cart');
     setTimeout(() => setToast(''), 1500);
   };
@@ -119,8 +120,8 @@ export default function App() {
     case 'signup': view = <SignUpScreen {...nav} />; break;
     case 'forgot': view = <ForgotScreen {...nav} />; break;
     case 'verify': view = <VerifyScreen {...nav} />; break;
-    case 'home': view = <HomeScreen go={go} cartCount={cartCount} onFood={openFood} onAdd={addFood} />; break;
-    case 'foods': view = <FoodsScreen back={back} go={go} onFood={openFood} onAdd={addFood} />; break;
+    case 'home': view = <HomeScreen go={go} cartCount={cartCount} onFood={openFood} onAdd={addFood} favs={favs} onFav={toggleFav} />; break;
+    case 'foods': view = <FoodsScreen back={back} go={go} onFood={openFood} onAdd={addFood} favs={favs} onFav={toggleFav} />; break;
     case 'search': view = <SearchScreen back={back} go={go} onFood={openFood} />; break;
     case 'details':
       view = (
